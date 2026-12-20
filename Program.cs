@@ -300,13 +300,15 @@ class Program
 
         try
         {
-            await rows.First.WaitForAsync(new() { Timeout = 15000 });
+            await rows.First.WaitForAsync(new() { Timeout = 30000 });
+            Console.WriteLine($"Rows before scroll: {await rows.CountAsync()}");
         }
         catch (PlaywrightException)
         {
             return result; // list did not load
         }
-
+        await LoadMoreOnce(page);   // <-- add this line
+        Console.WriteLine($"Rows after scroll: {await rows.CountAsync()}");
         int count = await rows.CountAsync();
 
         for (int i = 0; i < count; i++)
@@ -391,6 +393,29 @@ class Program
         }
 
         return result;
+    }
+
+    static async Task LoadMoreOnce(IPage page)
+    {
+        var rows = page.Locator("ol#topics > li.row-item");
+        int before = await rows.CountAsync();
+        if (before == 0) return;
+
+        // One scroll to the bottom to trigger the next batch
+        await page.EvaluateAsync("window.scrollTo(0, document.body.scrollHeight)");
+
+        // Wait until new rows appear (max 5 seconds)
+        try
+        {
+            await page.WaitForFunctionAsync(
+                "n => document.querySelectorAll('ol#topics > li.row-item').length > n",
+                before,
+                new() { Timeout = 5000 });
+        }
+        catch (PlaywrightException)
+        {
+            // nothing new loaded, continue with what we have
+        }
     }
 
 }

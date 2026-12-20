@@ -112,6 +112,7 @@ C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\.playwright\package
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\.playwright\package\types\structs.d.ts
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\.playwright\package\types\types.d.ts
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\playwright.ps1
+C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\appsettings.Secrets.json
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\test.exe
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\appsettings.json
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\test.deps.json
@@ -122,6 +123,7 @@ C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Bcl.Async
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Extensions.Configuration.dll
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Extensions.Configuration.Abstractions.dll
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Extensions.Configuration.Binder.dll
+C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Extensions.Configuration.EnvironmentVariables.dll
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Extensions.Configuration.FileExtensions.dll
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Extensions.Configuration.Json.dll
 C:\Users\Keroles Ashraf\Desktop\test\test\bin\Release\net8.0\Microsoft.Extensions.FileProviders.Abstractions.dll
