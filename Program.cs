@@ -21,7 +21,6 @@ class SentRequest
 class Settings
 {
     public List<string> Keywords { get; set; } = new List<string>();
-    public string Username { get; set; } = "";
     public int MaxMinutes { get; set; }
     public string WhapiToken { get; set; } = "";
     public string WhatsappTo { get; set; } = "";
@@ -54,7 +53,7 @@ class Program
 
         Settings settings = configuration.Get<Settings>() ?? new Settings();
 
-        var (playwright, browser, page) = await SetupBrowser();
+        var page = await SetupBrowser();
 
         await GoToRequestsPage(page);
 
@@ -101,9 +100,6 @@ class Program
 
             await GoToRequestsPage(page);
         }
-
-        await browser.CloseAsync();
-        playwright.Dispose();
     }
 
     // ==========================================
@@ -122,7 +118,7 @@ class Program
     // return the page we'll work on
     // ==========================================
 
-    static async Task<(IPlaywright playwright, IBrowser browser, IPage page)> SetupBrowser()
+    static async Task<IPage> SetupBrowser()
     {
         var playwright = await Playwright.CreateAsync();
 
@@ -148,7 +144,7 @@ class Program
             Object.defineProperty(navigator, 'plugins', { get: () => [1, 2, 3] });
         ");
 
-        return (playwright, browser, page);
+        return page;
     }
 
     // ==========================================
@@ -293,102 +289,105 @@ class Program
     // ==========================================
 
     static async Task<List<RequestInfo>> GetRequests(
-        IPage page,
-        List<string> keywords,
-        int maxMinutes)
+    IPage page,
+    List<string> keywords,
+    int maxMinutes)
     {
         var result = new List<RequestInfo>();
 
-        // Request title links
-        var requests = page.Locator(
-            "td.details-td h3.details-head a"
-        );
+        // Each request is now an <li class="row-item"> inside <ol id="topics">
+        var rows = page.Locator("ol#topics > li.row-item");
 
-        int count = await requests.CountAsync();
+        try
+        {
+            await rows.First.WaitForAsync(new() { Timeout = 15000 });
+        }
+        catch (PlaywrightException)
+        {
+            return result; // list did not load
+        }
+
+        int count = await rows.CountAsync();
 
         for (int i = 0; i < count; i++)
         {
-            var request = requests.Nth(i);
+            try
+            {
+                var row = rows.Nth(i);
 
-            // Get request details
-            var details = request.Locator(
-                "xpath=ancestor::td[contains(@class,'details-td')]"
-            );
+                // Request title link
+                var request = row.Locator("h3.topic-title a").First;
 
-            // Get request time
-            var time = details.Locator(
-                "span[title]"
-            ).First;
+                // Publish time (NOT ".when-narrow", that one is the last activity)
+                var time = row.Locator(".when-wide time").First;
 
-            string timeText =
-                await time.GetAttributeAsync("title") ?? "";
+                string timeText =
+                    await time.GetAttributeAsync("datetime") ?? "";
 
-            if (string.IsNullOrEmpty(timeText))
-                continue;
+                if (string.IsNullOrEmpty(timeText))
+                    continue;
 
-            // Parse request time
-            DateTimeOffset requestTime =
-                DateTimeOffset.ParseExact(
-                    timeText,
-                    "dd/MM/yyyy HH:mm:ss 'GMT'",
-                    CultureInfo.InvariantCulture,
-                    DateTimeStyles.AssumeUniversal
+                // Example: 2026-12-20T17:32:51Z
+                if (!DateTimeOffset.TryParse(
+                        timeText,
+                        CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal,
+                        out DateTimeOffset requestTime))
+                {
+                    continue;
+                }
+
+                // Calculate request age
+                double minutesAgo =
+                    (DateTimeOffset.UtcNow - requestTime).TotalMinutes;
+
+                // Time condition
+                if (minutesAgo < 0 || minutesAgo >= maxMinutes)
+                    continue;
+
+                // Request name
+                string name =
+                    (await request.InnerTextAsync()).Trim();
+
+                // Check keywords - an empty list means "match everything"
+                bool hasKeyword = keywords.Count == 0 || keywords.Any(
+                    keyword => name.Contains(
+                        keyword,
+                        StringComparison.OrdinalIgnoreCase
+                    )
                 );
 
-            // Calculate request age
-            TimeSpan difference =
-                DateTimeOffset.UtcNow - requestTime;
+                if (!hasKeyword)
+                    continue;
 
-            double minutesAgo =
-                difference.TotalMinutes;
+                // Get request URL
+                string href =
+                    await request.GetAttributeAsync("href") ?? "";
 
-            // Time condition
-            if (minutesAgo < 0 ||
-                minutesAgo >= maxMinutes)
+                if (string.IsNullOrEmpty(href))
+                    continue;
+
+                // Convert relative URL to full URL
+                string fullUrl = new Uri(
+                    new Uri("https://khamsat.com"),
+                    href
+                ).ToString();
+
+                result.Add(
+                    new RequestInfo
+                    {
+                        Name = name,
+                        Url = fullUrl,
+                        MinutesAgo = minutesAgo,
+                        PublishedAt = requestTime
+                    }
+                );
+            }
+            catch (PlaywrightException)
             {
+                // Skip a row that fails instead of killing the whole scan
                 continue;
             }
-
-            // Request name
-            string name =
-                (await request.InnerTextAsync()).Trim();
-
-            // Check keywords - an empty list means "match everything"
-            bool hasKeyword = keywords.Count == 0 || keywords.Any(
-                keyword => name.Contains(
-                    keyword,
-                    StringComparison.OrdinalIgnoreCase
-                )
-            );
-
-            if (!hasKeyword)
-            {
-                continue;
-            }
-
-            // Get request URL
-            string href =
-                await request.GetAttributeAsync("href") ?? "";
-
-            if (string.IsNullOrEmpty(href))
-                continue;
-
-            // Convert relative URL to full URL
-            string fullUrl = new Uri(
-                new Uri("https://khamsat.com"),
-                href
-            ).ToString();
-
-            // Add request to list
-            result.Add(
-                new RequestInfo
-                {
-                    Name = name,
-                    Url = fullUrl,
-                    MinutesAgo = minutesAgo,
-                    PublishedAt = requestTime
-                }
-            );
         }
 
         return result;
