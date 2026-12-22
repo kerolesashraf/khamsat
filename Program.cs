@@ -288,15 +288,15 @@ class Program
     // Get matching requests
     // ==========================================
 
+
     static async Task<List<RequestInfo>> GetRequests(
-    IPage page,
-    List<string> keywords,
-    int maxMinutes)
+        IPage page,
+        List<string> keywords,
+        int maxMinutes)
     {
         var result = new List<RequestInfo>();
 
-        // Each request is now an <li class="row-item"> inside <ol id="topics">
-        var rows = page.Locator("ol#topics > li.row-item");
+        var rows = page.Locator("ol#requests > li.row-item");
 
         try
         {
@@ -305,10 +305,12 @@ class Program
         }
         catch (PlaywrightException)
         {
-            return result; // list did not load
+            return result;
         }
-        await LoadMoreOnce(page);   // <-- add this line
+
+        await LoadMoreOnce(page);
         Console.WriteLine($"Rows after scroll: {await rows.CountAsync()}");
+
         int count = await rows.CountAsync();
 
         for (int i = 0; i < count; i++)
@@ -318,10 +320,10 @@ class Program
                 var row = rows.Nth(i);
 
                 // Request title link
-                var request = row.Locator("h3.topic-title a").First;
+                var request = row.Locator("h3.row-name.topic-title a").First;
 
-                // Publish time (NOT ".when-narrow", that one is the last activity)
-                var time = row.Locator(".when-wide time").First;
+                // Original publish time
+                var time = row.Locator("p.meta time").First;
 
                 string timeText =
                     await time.GetAttributeAsync("datetime") ?? "";
@@ -329,7 +331,6 @@ class Program
                 if (string.IsNullOrEmpty(timeText))
                     continue;
 
-                // Example: 2026-12-20T17:32:51Z
                 if (!DateTimeOffset.TryParse(
                         timeText,
                         CultureInfo.InvariantCulture,
@@ -339,19 +340,15 @@ class Program
                     continue;
                 }
 
-                // Calculate request age
                 double minutesAgo =
                     (DateTimeOffset.UtcNow - requestTime).TotalMinutes;
 
-                // Time condition
                 if (minutesAgo < 0 || minutesAgo >= maxMinutes)
                     continue;
 
-                // Request name
                 string name =
                     (await request.InnerTextAsync()).Trim();
 
-                // Check keywords - an empty list means "match everything"
                 bool hasKeyword = keywords.Count == 0 || keywords.Any(
                     keyword => name.Contains(
                         keyword,
@@ -362,14 +359,12 @@ class Program
                 if (!hasKeyword)
                     continue;
 
-                // Get request URL
                 string href =
                     await request.GetAttributeAsync("href") ?? "";
 
                 if (string.IsNullOrEmpty(href))
                     continue;
 
-                // Convert relative URL to full URL
                 string fullUrl = new Uri(
                     new Uri("https://khamsat.com"),
                     href
@@ -387,7 +382,6 @@ class Program
             }
             catch (PlaywrightException)
             {
-                // Skip a row that fails instead of killing the whole scan
                 continue;
             }
         }
@@ -397,25 +391,26 @@ class Program
 
     static async Task LoadMoreOnce(IPage page)
     {
-        var rows = page.Locator("ol#topics > li.row-item");
+        var rows = page.Locator("ol#requests > li.row-item");
+
         int before = await rows.CountAsync();
         if (before == 0) return;
 
-        // One scroll to the bottom to trigger the next batch
-        await page.EvaluateAsync("window.scrollTo(0, document.body.scrollHeight)");
+        await page.EvaluateAsync(
+            "window.scrollTo(0, document.body.scrollHeight)");
 
-        // Wait until new rows appear (max 5 seconds)
         try
         {
             await page.WaitForFunctionAsync(
-                "n => document.querySelectorAll('ol#topics > li.row-item').length > n",
+                "n => document.querySelectorAll('ol#requests > li.row-item').length > n",
                 before,
                 new() { Timeout = 5000 });
         }
         catch (PlaywrightException)
         {
-            // nothing new loaded, continue with what we have
+            // Nothing new loaded
         }
     }
+
 
 }
